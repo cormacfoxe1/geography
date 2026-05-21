@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GeoQuest — Geography Challenge</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#1a1f14;--surface:#242b1a;--surface2:#2e371f;--border:#3d4a28;
+    --accent:#a8c458;--accent2:#d4a843;--text:#e8e0cc;--text-muted:#8a9070;
+    --correct:#5a9e5a;--wrong:#c84040;--radius:12px;--shadow:0 8px 32px rgba(0,0,0,0.5);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Lato',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;position:relative;}
+  body::before{content:'';position:fixed;inset:0;background-image:radial-gradient(ellipse at 20% 20%,rgba(74,124,89,0.12) 0%,transparent 50%),radial-gradient(ellipse at 80% 80%,rgba(124,107,58,0.10) 0%,transparent 50%);pointer-events:none;z-index:0;}
+  .screen{display:none;position:relative;z-index:1;min-height:100vh;animation:fadeIn 0.5s ease;}
+  .screen.active{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes pop{0%{transform:scale(0.8);opacity:0}70%{transform:scale(1.05)}100%{transform:scale(1);opacity:1}}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(168,196,88,0.4)}50%{box-shadow:0 0 0 12px rgba(168,196,88,0)}}
+  @keyframes slideIn{from{transform:translateX(40px);opacity:0}to{transform:translateX(0);opacity:1}}
+  @keyframes fillBar{from{width:0}to{width:var(--target-w)}}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:36px;width:100%;max-width:660px;box-shadow:var(--shadow);}
+  .card-wide{max-width:980px;}
+  .logo{font-family:'Playfair Display',serif;font-size:2.6rem;font-weight:900;color:var(--accent);letter-spacing:-1px;line-height:1;text-align:center;}
+  .logo span{color:var(--accent2);}
+  .tagline{text-align:center;color:var(--text-muted);font-size:0.85rem;letter-spacing:0.12em;text-transform:uppercase;margin-top:5px;font-weight:300;margin-bottom:20px;}
+
+  /* TWO-COLUMN START LAYOUT */
+  .start-columns{display:flex;gap:28px;align-items:flex-start;}
+  .start-left{flex:1.4;min-width:0;}
+  .start-right{flex:1;min-width:0;display:flex;flex-direction:column;}
+  .start-divider{width:1px;background:var(--border);align-self:stretch;}
+
+  /* TOPIC SELECTOR */
+  .topic-section-label{font-size:0.75rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--text-muted);margin:0 0 8px;}
+  .topic-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px;}
+  .topic-card{padding:10px 10px;background:var(--surface2);border:2px solid var(--border);border-radius:10px;cursor:pointer;transition:border-color 0.2s,background 0.2s,transform 0.15s;display:flex;align-items:center;gap:8px;user-select:none;}
+  .topic-card:hover{border-color:var(--accent);transform:translateY(-1px);}
+  .topic-card.selected{border-color:var(--accent);background:rgba(168,196,88,0.1);}
+  .topic-card.selected .topic-check{background:var(--accent);border-color:var(--accent);color:var(--bg);}
+  .topic-icon{font-size:1.2rem;flex-shrink:0;}
+  .topic-info{flex:1;min-width:0;}
+  .topic-name{font-size:0.82rem;font-weight:700;color:var(--text);line-height:1.2;}
+  .topic-count{font-size:0.7rem;color:var(--text-muted);margin-top:1px;}
+  .topic-check{width:18px;height:18px;border-radius:50%;border:2px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:0.65rem;transition:all 0.2s;}
+  .select-hint{font-size:0.8rem;color:var(--text-muted);margin-bottom:4px;}
+  .select-actions{display:flex;gap:8px;margin-bottom:10px;}
+  .btn-tiny{padding:4px 10px;border-radius:6px;background:var(--surface2);border:1px solid var(--border);color:var(--text-muted);font-size:0.72rem;font-weight:700;cursor:pointer;letter-spacing:0.05em;text-transform:uppercase;transition:color 0.2s,border-color 0.2s;}
+  .btn-tiny:hover{color:var(--accent);border-color:var(--accent);}
+
+  label{display:block;font-size:0.8rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;}
+  input[type="text"]{width:100%;padding:14px 16px;background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;color:var(--text);font-family:'Lato',sans-serif;font-size:1rem;transition:border-color 0.2s;outline:none;}
+  input[type="text"]:focus{border-color:var(--accent);}
+  input[type="text"]::placeholder{color:var(--text-muted);}
+
+  .btn{display:inline-block;padding:14px 32px;border-radius:8px;font-family:'Lato',sans-serif;font-size:1rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;border:none;cursor:pointer;transition:transform 0.15s,box-shadow 0.15s,background 0.2s;text-align:center;}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,0.4);}
+  .btn:active{transform:translateY(0);}
+  .btn-primary{background:var(--accent);color:var(--bg);width:100%;margin-top:16px;}
+  .btn-primary:hover{background:#bdd668;}
+  .btn-next{background:var(--accent2);color:var(--bg);display:none;margin-top:16px;width:100%;}
+  .btn-next.visible{display:block;animation:pop 0.3s ease forwards;}
+  .btn-restart{background:var(--surface2);color:var(--text);border:1px solid var(--border);margin-top:12px;width:100%;}
+
+  .error-msg{color:#e07070;font-size:0.85rem;margin-top:8px;display:none;}
+  .error-msg.show{display:block;}
+
+  /* QUIZ */
+  .stage-header{display:flex;align-items:center;gap:14px;margin-bottom:20px;}
+  .stage-icon-big{font-size:2rem;background:var(--surface2);border:1px solid var(--border);border-radius:50%;width:56px;height:56px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .stage-title{font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;color:var(--accent);}
+  .stage-subtitle{font-size:0.78rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;margin-top:2px;}
+
+  .progress-wrap{margin-bottom:16px;}
+  .progress-info{display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;}
+  .progress-track{height:6px;background:var(--surface2);border-radius:99px;overflow:hidden;}
+  .progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:99px;transition:width 0.4s ease;}
+
+  /* stage dots */
+  .overall-progress{display:flex;gap:6px;justify-content:center;margin:10px 0 14px;flex-wrap:wrap;}
+  .stage-dot{height:8px;border-radius:99px;background:var(--border);transition:background 0.4s,width 0.4s;width:24px;}
+  .stage-dot.done{background:var(--accent);}
+  .stage-dot.active{background:var(--accent2);}
+
+  .q-number{display:inline-block;background:var(--surface2);border:1px solid var(--border);border-radius:6px;font-size:0.75rem;padding:3px 10px;color:var(--text-muted);font-family:'Lato',sans-serif;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;}
+  .question-text{font-family:'Playfair Display',serif;font-size:1.15rem;font-weight:700;line-height:1.5;margin-bottom:18px;color:var(--text);animation:slideIn 0.3s ease;}
+  .options{display:flex;flex-direction:column;gap:10px;}
+  .option-btn{padding:13px 16px;background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;color:var(--text);font-family:'Lato',sans-serif;font-size:0.92rem;text-align:left;cursor:pointer;transition:border-color 0.2s,background 0.2s,transform 0.15s;animation:slideIn 0.3s ease;}
+  .option-btn:nth-child(2){animation-delay:0.05s;}
+  .option-btn:nth-child(3){animation-delay:0.10s;}
+  .option-btn:nth-child(4){animation-delay:0.15s;}
+  .option-btn:hover:not(:disabled){border-color:var(--accent);background:rgba(168,196,88,0.08);transform:translateX(4px);}
+  .option-btn.correct{background:rgba(90,158,90,0.2);border-color:var(--correct);color:#8fce8f;}
+  .option-btn.wrong{background:rgba(200,64,64,0.18);border-color:var(--wrong);color:#e09090;animation:shake 0.4s ease;}
+  .option-btn:disabled{cursor:not-allowed;}
+  .option-letter{display:inline-block;width:24px;height:24px;background:var(--border);border-radius:4px;text-align:center;line-height:24px;font-size:0.75rem;font-weight:700;margin-right:10px;color:var(--text-muted);vertical-align:middle;transition:background 0.2s;}
+  .option-btn.correct .option-letter{background:var(--correct);color:#fff;}
+  .option-btn.wrong .option-letter{background:var(--wrong);color:#fff;}
+
+  .answer-feedback{margin-top:12px;padding:12px 16px;border-radius:8px;font-size:0.9rem;font-weight:700;display:none;animation:pop 0.3s ease;}
+  .answer-feedback.show{display:block;}
+  .answer-feedback.correct{background:rgba(90,158,90,0.15);border:1px solid var(--correct);color:#8fce8f;}
+  .answer-feedback.wrong{background:rgba(200,64,64,0.12);border:1px solid var(--wrong);color:#e09090;}
+
+  /* STAGE COMPLETE */
+  .big-score{font-family:'Playfair Display',serif;font-size:3.8rem;font-weight:900;color:var(--accent);line-height:1;animation:pop 0.5s ease;}
+  .big-score span{font-size:2rem;color:var(--text-muted);}
+  .score-label{font-size:0.85rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;margin-top:6px;}
+
+  /* RESULTS */
+  .results-title{font-family:'Playfair Display',serif;font-size:2rem;font-weight:900;color:var(--accent);text-align:center;}
+  .results-name{font-size:1rem;color:var(--text-muted);text-align:center;margin-top:4px;}
+  .total-score-box{background:var(--surface2);border:1px solid var(--accent);border-radius:var(--radius);padding:20px;text-align:center;margin:20px 0;animation:pop 0.5s ease;}
+  .total-pct{font-family:'Playfair Display',serif;font-size:3.5rem;font-weight:900;line-height:1;}
+  .total-score-label{font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;margin-top:4px;}
+  .total-raw{font-size:1rem;color:var(--text-muted);margin-top:4px;}
+  .score-breakdown{display:flex;flex-direction:column;gap:10px;margin-bottom:20px;}
+  .score-row{display:flex;align-items:center;gap:10px;}
+  .score-row-label{font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);width:130px;flex-shrink:0;}
+  .score-bar-track{flex:1;height:10px;background:var(--surface2);border-radius:99px;overflow:hidden;}
+  .score-bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent2));animation:fillBar 0.8s ease forwards;animation-delay:0.3s;width:0;}
+  .score-row-num{font-size:0.82rem;font-weight:700;color:var(--text);width:32px;text-align:right;}
+  .feedback-box{border-radius:8px;padding:16px;margin-bottom:20px;font-size:0.92rem;line-height:1.6;animation:slideIn 0.4s ease;}
+  .submit-area{border-top:1px solid var(--border);padding-top:20px;margin-top:4px;}
+  .submit-status{margin-top:12px;padding:10px 14px;border-radius:8px;font-size:0.85rem;font-weight:700;display:none;}
+  .submit-status.show{display:block;}
+  .submit-status.ok{background:rgba(90,158,90,0.15);border:1px solid var(--correct);color:#8fce8f;}
+  .submit-status.err{background:rgba(200,64,64,0.12);border:1px solid var(--wrong);color:#e09090;}
+  .dev-notice{background:rgba(212,168,67,0.1);border:1px dashed var(--accent2);border-radius:8px;padding:12px 16px;font-size:0.82rem;color:var(--accent2);margin-bottom:16px;line-height:1.5;}
+  .dev-notice strong{display:block;margin-bottom:4px;}
+  code{background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:1px 6px;font-size:0.82rem;color:var(--accent);font-family:monospace;}
+
+  @media(max-width:700px){
+    .card{padding:22px 16px;}
+    .logo{font-size:2rem;}
+    .start-columns{flex-direction:column;}
+    .start-divider{width:100%;height:1px;align-self:auto;}
+  }
+  @media(max-width:420px){
+    .topic-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ START SCREEN ═══════════════ -->
+<div id="screen-start" class="screen active">
+  <div class="card card-wide">
+    <div class="logo">Geo<span>Quest</span></div>
+    <div class="tagline">Junior Geography Challenge</div>
+
+    <div class="start-columns">
+      <!-- LEFT: topic picker -->
+      <div class="start-left">
+        <div class="topic-section-label">Choose your topics (pick at least one)</div>
+        <div class="select-actions">
+          <button class="btn-tiny" onclick="selectAll()">Select All</button>
+          <button class="btn-tiny" onclick="selectNone()">Clear All</button>
+        </div>
+        <div class="topic-grid" id="topic-grid"></div>
+        <div class="error-msg" id="topic-error" style="margin-top:8px;">&#9888; Please select at least one topic.</div>
+      </div>
+
+      <!-- DIVIDER -->
+      <div class="start-divider"></div>
+
+      <!-- RIGHT: name + start -->
+      <div class="start-right">
+        <div class="topic-section-label">Your Name</div>
+        <input type="text" id="player-name" placeholder="e.g. Aoife Murphy" maxlength="60" autocomplete="off">
+        <div class="error-msg" id="name-error">&#9888; Please enter your name before starting.</div>
+
+        <div style="margin-top:18px;padding:16px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;">
+          <div style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);margin-bottom:10px;">How it works</div>
+          <div style="font-size:0.84rem;color:var(--text-muted);line-height:1.8;">
+            &#x1F5C2; Pick one or more topics<br>
+            &#x2753; 7 questions per topic<br>
+            &#x2705; One answer per question<br>
+            &#x1F3C6; Score calculated automatically<br>
+            &#x1F4CA; Submit your result at the end
+          </div>
+        </div>
+
+        <button class="btn btn-primary" onclick="startGame()" style="margin-top:20px;">Begin Challenge &#x2192;</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ QUIZ SCREEN ═══════════════ -->
+<div id="screen-quiz" class="screen">
+  <div class="card">
+    <div class="stage-header">
+      <div class="stage-icon-big" id="q-stage-icon">🏔️</div>
+      <div>
+        <div class="stage-title" id="q-stage-title">Stage 1</div>
+        <div class="stage-subtitle" id="q-stage-sub">Rivers &amp; Mountains</div>
+      </div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-info">
+        <span id="q-progress-label">Question 1 of 7</span>
+        <span id="q-score-running">Score: 0</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="q-progress-fill" style="width:0%"></div>
+      </div>
+    </div>
+    <div class="overall-progress" id="overall-dots"></div>
+    <div class="q-number" id="q-number">Q1</div>
+    <div class="question-text" id="q-text">Loading...</div>
+    <div class="options" id="q-options"></div>
+    <div class="answer-feedback" id="q-feedback"></div>
+    <button class="btn btn-next" id="btn-next" onclick="nextQuestion()">Next Question →</button>
+  </div>
+</div>
+
+<!-- ═══════════════ STAGE COMPLETE ═══════════════ -->
+<div id="screen-stage-complete" class="screen">
+  <div class="card" style="text-align:center;">
+    <div style="font-size:3rem;margin-bottom:12px;" id="sc-emoji">✅</div>
+    <div style="font-family:'Playfair Display',serif;font-size:1.6rem;font-weight:700;color:var(--accent);margin-bottom:4px;" id="sc-title">Stage Complete!</div>
+    <div style="color:var(--text-muted);font-size:0.85rem;text-transform:uppercase;letter-spacing:0.1em;" id="sc-subtitle"></div>
+    <div style="padding:20px 0;">
+      <div class="big-score" id="sc-score">5 <span>/ 7</span></div>
+      <div class="score-label" id="sc-pct">71%</div>
+    </div>
+    <div class="overall-progress" id="sc-dots" style="margin-bottom:20px;"></div>
+    <div style="color:var(--text-muted);font-size:0.9rem;margin-bottom:20px;" id="sc-next-label"></div>
+    <button class="btn btn-primary" id="btn-continue" onclick="continueToNextStage()">Continue →</button>
+  </div>
+</div>
+
+<!-- ═══════════════ RESULTS SCREEN ═══════════════ -->
+<div id="screen-results" class="screen">
+  <div class="card">
+    <div class="results-title">Your Results</div>
+    <div class="results-name" id="r-name"></div>
+    <div class="total-score-box">
+      <div class="total-pct" id="r-pct">—%</div>
+      <div class="total-score-label">Overall Score</div>
+      <div class="total-raw" id="r-raw">— / —</div>
+    </div>
+    <div class="feedback-box" id="r-feedback"></div>
+    <div class="score-breakdown" id="r-breakdown"></div>
+    <div class="submit-area">
+      <div class="dev-notice" id="dev-notice">
+        <strong>⚙️ Teacher Setup Required</strong>
+        Find <code>SHEET_URL</code> near the top of the &lt;script&gt; and replace the placeholder with your Google Apps Script URL.
+      </div>
+      <label>Submit your score to the class record</label>
+      <button class="btn btn-primary" id="btn-submit" onclick="submitToSheet()" style="margin-top:0;">Submit Score 📊</button>
+      <div class="submit-status" id="submit-status"></div>
+    </div>
+    <button class="btn btn-restart" onclick="restartGame()">↩ Try Again</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  ⚙️  PASTE YOUR GOOGLE APPS SCRIPT URL BELOW
+// ═══════════════════════════════════════════════
+const SHEET_URL = "YOUR_GOOGLE_APPS_SCRIPT_URL_HERE";
+// ═══════════════════════════════════════════════
+
+// ── ALL 10 TOPICS ──────────────────────────────
+const ALL_TOPICS = [
+  {
+    id: 0, icon: "🏔️", name: "Rivers & Mountains", short: "Rivers & Mtns",
+    questions: [
+      { q: "What is the longest river in the world?", options: ["Amazon","Nile","Yangtze","Mississippi"], answer: 1 },
+      { q: "Which mountain range contains Mount Everest?", options: ["Andes","Alps","Himalayas","Rockies"], answer: 2 },
+      { q: "The Amazon River flows into which ocean?", options: ["Pacific","Indian","Atlantic","Arctic"], answer: 2 },
+      { q: "What is the highest mountain in Africa?", options: ["Mount Kenya","Kilimanjaro","Atlas Peak","Ras Dashen"], answer: 1 },
+      { q: "Which river runs through Egypt?", options: ["Congo","Niger","Nile","Zambezi"], answer: 2 },
+      { q: "The Alps are primarily in which continent?", options: ["Asia","North America","Europe","South America"], answer: 2 },
+      { q: "Which is the second longest river in the world?", options: ["Congo","Amazon","Yangtze","Danube"], answer: 1 },
+    ]
+  },
+  {
+    id: 1, icon: "🌍", name: "Countries & Capitals", short: "Countries",
+    questions: [
+      { q: "What is the capital city of Australia?", options: ["Sydney","Melbourne","Canberra","Brisbane"], answer: 2 },
+      { q: "Which country has the largest land area?", options: ["Canada","China","USA","Russia"], answer: 3 },
+      { q: "What is the capital of Brazil?", options: ["Rio de Janeiro","São Paulo","Brasília","Salvador"], answer: 2 },
+      { q: "Which country is called the Land of the Rising Sun?", options: ["China","South Korea","Japan","Vietnam"], answer: 2 },
+      { q: "What is the capital of Canada?", options: ["Toronto","Vancouver","Ottawa","Montreal"], answer: 2 },
+      { q: "The seat of parliament in South Africa is:", options: ["Johannesburg","Pretoria","Cape Town","Durban"], answer: 2 },
+      { q: "Which is the smallest country in the world?", options: ["Monaco","San Marino","Liechtenstein","Vatican City"], answer: 3 },
+    ]
+  },
+  {
+    id: 2, icon: "☘️", name: "Irish Geography", short: "Irish Geog.",
+    questions: [
+      { q: "What is the highest mountain in Ireland?", options: ["Croagh Patrick","Slieve Donard","Carrauntoohil","Errigal"], answer: 2 },
+      { q: "Which river flows through Dublin city?", options: ["Shannon","Lee","Liffey","Boyne"], answer: 2 },
+      { q: "Ireland is divided into how many provinces?", options: ["2","3","4","5"], answer: 2 },
+      { q: "What is the longest river in Ireland?", options: ["Liffey","Shannon","Suir","Barrow"], answer: 1 },
+      { q: "Which county has the largest land area in Ireland?", options: ["Cork","Galway","Tipperary","Mayo"], answer: 0 },
+      { q: "The Cliffs of Moher are in which county?", options: ["Galway","Kerry","Clare","Sligo"], answer: 2 },
+      { q: "What is the capital of Northern Ireland?", options: ["Londonderry","Belfast","Armagh","Newry"], answer: 1 },
+    ]
+  },
+  {
+    id: 3, icon: "🌋", name: "Volcanoes & Earthquakes", short: "Volcanoes",
+    questions: [
+      { q: "Which country has the most active volcanoes?", options: ["Japan","USA","Indonesia","Italy"], answer: 2 },
+      { q: "What scale measures earthquake magnitude?", options: ["Beaufort","Richter","Saffir-Simpson","Fujita"], answer: 1 },
+      { q: "Mount Vesuvius is located in which country?", options: ["Greece","Spain","Italy","Turkey"], answer: 2 },
+      { q: "The 'Ring of Fire' surrounds which ocean?", options: ["Atlantic","Indian","Arctic","Pacific"], answer: 3 },
+      { q: "What is molten rock called when it is underground?", options: ["Lava","Magma","Basalt","Pumice"], answer: 1 },
+      { q: "Which famous eruption destroyed Pompeii in 79 AD?", options: ["Mount Etna","Mount Stromboli","Mount Vesuvius","Mount Olympus"], answer: 2 },
+      { q: "Earthquakes most commonly occur at tectonic plate:", options: ["Centres","Boundaries","Summits","Cores"], answer: 1 },
+    ]
+  },
+  {
+    id: 4, icon: "🌊", name: "Oceans & Seas", short: "Oceans",
+    questions: [
+      { q: "Which is the largest ocean in the world?", options: ["Atlantic","Indian","Arctic","Pacific"], answer: 3 },
+      { q: "What percentage of Earth's surface is covered by water?", options: ["51%","61%","71%","81%"], answer: 2 },
+      { q: "The deepest point on Earth is the Mariana Trench — in which ocean?", options: ["Atlantic","Pacific","Indian","Arctic"], answer: 1 },
+      { q: "Which sea separates Europe from Africa?", options: ["Red Sea","Black Sea","Mediterranean Sea","Caspian Sea"], answer: 2 },
+      { q: "What is the smallest ocean?", options: ["Southern","Indian","Atlantic","Arctic"], answer: 3 },
+      { q: "The Great Barrier Reef is located off the coast of which country?", options: ["New Zealand","Fiji","Australia","Indonesia"], answer: 2 },
+      { q: "Which strait separates Europe from Africa at their closest point?", options: ["Strait of Hormuz","Strait of Malacca","Strait of Gibraltar","Bering Strait"], answer: 2 },
+    ]
+  },
+  {
+    id: 5, icon: "🌤️", name: "Climate & Weather", short: "Climate",
+    questions: [
+      { q: "Which climate zone is found near the Equator?", options: ["Tundra","Polar","Tropical","Temperate"], answer: 2 },
+      { q: "What is the term for the long-term average weather patterns of a region?", options: ["Forecast","Climate","Season","Atmosphere"], answer: 1 },
+      { q: "Which gas is most responsible for the greenhouse effect?", options: ["Oxygen","Nitrogen","Carbon Dioxide","Hydrogen"], answer: 2 },
+      { q: "The Sahara Desert has which type of climate?", options: ["Tropical","Hot Desert","Polar","Mediterranean"], answer: 1 },
+      { q: "What is the name for the boundary between two air masses?", options: ["Isobar","Contour","Front","Trough"], answer: 2 },
+      { q: "Which instrument measures air pressure?", options: ["Thermometer","Anemometer","Barometer","Hygrometer"], answer: 2 },
+      { q: "El Niño is a weather pattern associated with which ocean?", options: ["Atlantic","Indian","Arctic","Pacific"], answer: 3 },
+    ]
+  },
+  {
+    id: 6, icon: "🗺️", name: "European Geography", short: "Europe",
+    questions: [
+      { q: "What is the longest river in Europe?", options: ["Rhine","Danube","Volga","Seine"], answer: 2 },
+      { q: "Which European country has the most land area?", options: ["France","Germany","Ukraine","Russia"], answer: 3 },
+      { q: "What is the capital of Norway?", options: ["Stockholm","Copenhagen","Helsinki","Oslo"], answer: 3 },
+      { q: "Which mountain range forms a natural border between France and Spain?", options: ["Alps","Carpathians","Pyrenees","Apennines"], answer: 2 },
+      { q: "What is the smallest country in Europe?", options: ["Monaco","Liechtenstein","San Marino","Vatican City"], answer: 3 },
+      { q: "Lake Geneva borders which two countries?", options: ["France and Germany","Switzerland and France","Italy and Switzerland","Austria and Germany"], answer: 1 },
+      { q: "Which European capital city is known as the 'City of Canals'?", options: ["Amsterdam","Venice","Bruges","Stockholm"], answer: 1 },
+    ]
+  },
+  {
+    id: 7, icon: "🏙️", name: "World Cities", short: "Cities",
+    questions: [
+      { q: "Which is the most populated city in the world?", options: ["Mumbai","Shanghai","Tokyo","Delhi"], answer: 2 },
+      { q: "What is the capital of Argentina?", options: ["Santiago","Lima","Bogotá","Buenos Aires"], answer: 3 },
+      { q: "Which city is known as the 'Big Apple'?", options: ["Chicago","Los Angeles","New York City","Miami"], answer: 2 },
+      { q: "What is the capital of Egypt?", options: ["Alexandria","Luxor","Cairo","Giza"], answer: 2 },
+      { q: "Sydney is the largest city in which country?", options: ["New Zealand","Canada","Australia","South Africa"], answer: 2 },
+      { q: "Which city hosted the 2016 Summer Olympics?", options: ["London","Beijing","Rio de Janeiro","Athens"], answer: 2 },
+      { q: "What is the capital of China?", options: ["Shanghai","Guangzhou","Shenzhen","Beijing"], answer: 3 },
+    ]
+  },
+  {
+    id: 8, icon: "🌿", name: "Biomes & Ecosystems", short: "Biomes",
+    questions: [
+      { q: "Which biome covers the largest area of the Earth's land surface?", options: ["Tropical Rainforest","Desert","Taiga (Boreal Forest)","Savanna"], answer: 2 },
+      { q: "The Amazon Rainforest is found on which continent?", options: ["Africa","Asia","South America","Central America"], answer: 2 },
+      { q: "Which biome is characterised by permanently frozen subsoil (permafrost)?", options: ["Desert","Tundra","Grassland","Temperate Forest"], answer: 1 },
+      { q: "Mangrove forests are typically found in which environment?", options: ["Mountains","Tropical coastlines","Arctic plains","Desert edges"], answer: 1 },
+      { q: "The African Savanna is mainly characterised by:", options: ["Dense forest","Grassland with scattered trees","Barren desert","Snow and ice"], answer: 1 },
+      { q: "Which country contains the largest area of tropical rainforest?", options: ["Congo","Indonesia","Brazil","Colombia"], answer: 2 },
+      { q: "A coral reef is an example of which type of ecosystem?", options: ["Terrestrial","Freshwater","Marine","Polar"], answer: 2 },
+    ]
+  },
+  {
+    id: 9, icon: "🧭", name: "Map Skills & Coordinates", short: "Map Skills",
+    questions: [
+      { q: "Lines of latitude that run parallel to the Equator are called:", options: ["Meridians","Parallels","Tropics","Contours"], answer: 1 },
+      { q: "What does a contour line on a map represent?", options: ["A river","Equal heights above sea level","A road","A political border"], answer: 1 },
+      { q: "The Prime Meridian passes through which city?", options: ["Paris","Washington D.C.","Greenwich (London)","Madrid"], answer: 2 },
+      { q: "What is the latitude of the Equator?", options: ["90° N","45° N","0°","23.5° N"], answer: 2 },
+      { q: "A map scale of 1:50,000 means 1 cm on the map equals how many km in real life?", options: ["0.5 km","5 km","50 km","500 km"], answer: 0 },
+      { q: "Which direction is directly opposite to North on a compass?", options: ["East","West","South","South-West"], answer: 2 },
+      { q: "The Tropic of Cancer is at approximately:", options: ["0°","23.5° N","66.5° N","90° N"], answer: 1 },
+    ]
+  },
+];
+
+// ── STATE ──────────────────────────────────────
+let playerName = "";
+let selectedTopicIds = [];
+let activeStages = [];      // ordered list of topic objects to play
+let currentStageIndex = 0;
+let currentQ = 0;
+let stageScores = {};       // topicId -> score
+let stageQuestions = [];
+let answered = false;
+
+// ── BUILD TOPIC GRID ───────────────────────────
+function buildTopicGrid() {
+  const grid = document.getElementById('topic-grid');
+  grid.innerHTML = '';
+  ALL_TOPICS.forEach(t => {
+    const card = document.createElement('div');
+    card.className = 'topic-card';
+    card.id = `topic-${t.id}`;
+    card.innerHTML = `
+      <span class="topic-icon">${t.icon}</span>
+      <div class="topic-info">
+        <div class="topic-name">${t.name}</div>
+        <div class="topic-count">7 questions</div>
+      </div>
+      <div class="topic-check" id="check-${t.id}">✓</div>`;
+    card.onclick = () => toggleTopic(t.id);
+    grid.appendChild(card);
+  });
+}
+
+function toggleTopic(id) {
+  const idx = selectedTopicIds.indexOf(id);
+  if (idx === -1) {
+    selectedTopicIds.push(id);
+    document.getElementById(`topic-${id}`).classList.add('selected');
+  } else {
+    selectedTopicIds.splice(idx, 1);
+    document.getElementById(`topic-${id}`).classList.remove('selected');
+  }
+  document.getElementById('topic-error').classList.remove('show');
+}
+
+function selectAll() {
+  selectedTopicIds = ALL_TOPICS.map(t => t.id);
+  ALL_TOPICS.forEach(t => document.getElementById(`topic-${t.id}`).classList.add('selected'));
+}
+
+function selectNone() {
+  selectedTopicIds = [];
+  ALL_TOPICS.forEach(t => document.getElementById(`topic-${t.id}`).classList.remove('selected'));
+}
+
+// ── HELPERS ────────────────────────────────────
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function now() {
+  return new Date().toLocaleString('en-IE', { timeZone: 'Europe/Dublin' });
+}
+
+// ── BUILD DOTS ─────────────────────────────────
+function buildDots(containerId, total, activeIdx) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = '';
+  for (let i = 0; i < total; i++) {
+    const d = document.createElement('div');
+    d.className = 'stage-dot';
+    if (i < activeIdx) d.classList.add('done');
+    else if (i === activeIdx) d.classList.add('active');
+    el.appendChild(d);
+  }
+}
+
+// ── START ──────────────────────────────────────
+function startGame() {
+  const nameInput = document.getElementById('player-name').value.trim();
+  let ok = true;
+  if (selectedTopicIds.length === 0) {
+    document.getElementById('topic-error').classList.add('show');
+    ok = false;
+  }
+  if (!nameInput) {
+    document.getElementById('name-error').classList.add('show');
+    document.getElementById('player-name').focus();
+    ok = false;
+  }
+  if (!ok) return;
+  document.getElementById('name-error').classList.remove('show');
+
+  playerName = nameInput;
+  // Build ordered stage list in original topic order
+  activeStages = ALL_TOPICS.filter(t => selectedTopicIds.includes(t.id));
+  stageScores = {};
+  activeStages.forEach(t => stageScores[t.id] = 0);
+  currentStageIndex = 0;
+  loadStage(0);
+}
+
+// ── LOAD STAGE ─────────────────────────────────
+function loadStage(idx) {
+  currentStageIndex = idx;
+  currentQ = 0;
+  answered = false;
+  const s = activeStages[idx];
+  stageQuestions = shuffle(s.questions);
+
+  document.getElementById('q-stage-icon').textContent = s.icon;
+  document.getElementById('q-stage-title').textContent = `Stage ${idx + 1} of ${activeStages.length}`;
+  document.getElementById('q-stage-sub').textContent = s.name;
+
+  buildDots('overall-dots', activeStages.length, idx);
+  showScreen('screen-quiz');
+  renderQuestion();
+}
+
+// ── RENDER QUESTION ────────────────────────────
+function renderQuestion() {
+  answered = false;
+  const q = stageQuestions[currentQ];
+  const total = stageQuestions.length;
+  const s = activeStages[currentStageIndex];
+
+  document.getElementById('q-number').textContent = `Q${currentQ + 1}`;
+  document.getElementById('q-text').textContent = q.q;
+  document.getElementById('q-progress-label').textContent = `Question ${currentQ + 1} of ${total}`;
+  document.getElementById('q-score-running').textContent = `Score: ${stageScores[s.id]}`;
+  document.getElementById('q-progress-fill').style.width = `${(currentQ / total) * 100}%`;
+
+  const fb = document.getElementById('q-feedback');
+  fb.className = 'answer-feedback';
+  fb.textContent = '';
+
+  const btnNext = document.getElementById('btn-next');
+  btnNext.className = 'btn btn-next';
+  btnNext.textContent = currentQ === total - 1 ? 'Finish Stage →' : 'Next Question →';
+
+  const letters = ['A','B','C','D'];
+  const optionsEl = document.getElementById('q-options');
+  optionsEl.innerHTML = '';
+  q.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.innerHTML = `<span class="option-letter">${letters[i]}</span>${opt}`;
+    btn.onclick = () => selectAnswer(i, q.answer, btn);
+    optionsEl.appendChild(btn);
+  });
+}
+
+// ── SELECT ANSWER ──────────────────────────────
+function selectAnswer(chosen, correct, clickedBtn) {
+  if (answered) return;
+  answered = true;
+  const s = activeStages[currentStageIndex];
+  const buttons = document.querySelectorAll('.option-btn');
+  buttons.forEach(b => b.disabled = true);
+  const fb = document.getElementById('q-feedback');
+
+  if (chosen === correct) {
+    clickedBtn.classList.add('correct');
+    stageScores[s.id]++;
+    fb.textContent = '✓ Correct!';
+    fb.className = 'answer-feedback correct show';
+  } else {
+    clickedBtn.classList.add('wrong');
+    buttons[correct].classList.add('correct');
+    fb.textContent = `✗ Incorrect. The correct answer was: ${stageQuestions[currentQ].options[correct]}`;
+    fb.className = 'answer-feedback wrong show';
+  }
+  document.getElementById('q-score-running').textContent = `Score: ${stageScores[s.id]}`;
+  document.getElementById('btn-next').classList.add('visible');
+}
+
+// ── NEXT QUESTION ──────────────────────────────
+function nextQuestion() {
+  currentQ++;
+  if (currentQ >= stageQuestions.length) showStageComplete();
+  else renderQuestion();
+}
+
+// ── STAGE COMPLETE ─────────────────────────────
+function showStageComplete() {
+  const s = activeStages[currentStageIndex];
+  const score = stageScores[s.id];
+  const pct = Math.round((score / 7) * 100);
+  const isLast = currentStageIndex === activeStages.length - 1;
+
+  document.getElementById('sc-emoji').textContent = pct >= 70 ? '🏆' : pct >= 50 ? '👍' : '📚';
+  document.getElementById('sc-title').textContent = isLast ? 'Final Stage Complete!' : 'Stage Complete!';
+  document.getElementById('sc-subtitle').textContent = s.name;
+  document.getElementById('sc-score').innerHTML = `${score} <span>/ 7</span>`;
+  document.getElementById('sc-pct').textContent = `${pct}%`;
+
+  buildDots('sc-dots', activeStages.length, currentStageIndex + 1);
+
+  const nextLabel = document.getElementById('sc-next-label');
+  const btnContinue = document.getElementById('btn-continue');
+  if (isLast) {
+    nextLabel.textContent = "You've completed all your stages!";
+    btnContinue.textContent = 'See Final Results →';
+  } else {
+    nextLabel.textContent = `Next up: ${activeStages[currentStageIndex + 1].name}`;
+    btnContinue.textContent = `Start ${activeStages[currentStageIndex + 1].name} →`;
+  }
+  showScreen('screen-stage-complete');
+}
+
+// ── CONTINUE ───────────────────────────────────
+function continueToNextStage() {
+  if (currentStageIndex === activeStages.length - 1) showResults();
+  else loadStage(currentStageIndex + 1);
+}
+
+// ── RESULTS ────────────────────────────────────
+function showResults() {
+  const totalPossible = activeStages.length * 7;
+  const totalScore = activeStages.reduce((sum, t) => sum + stageScores[t.id], 0);
+  const pct = Math.round((totalScore / totalPossible) * 100);
+
+  document.getElementById('r-name').textContent = playerName;
+  document.getElementById('r-pct').textContent = `${pct}%`;
+  document.getElementById('r-raw').textContent = `${totalScore} / ${totalPossible}`;
+
+  const pctEl = document.getElementById('r-pct');
+  if (pct >= 80) pctEl.style.color = '#7ec498';
+  else if (pct >= 60) pctEl.style.color = 'var(--accent)';
+  else if (pct >= 40) pctEl.style.color = 'var(--accent2)';
+  else pctEl.style.color = '#e09090';
+
+  // Per-stage breakdown
+  const breakdown = document.getElementById('r-breakdown');
+  breakdown.innerHTML = '';
+  activeStages.forEach(t => {
+    const sc = stageScores[t.id];
+    const bp = Math.round((sc / 7) * 100);
+    breakdown.innerHTML += `
+      <div class="score-row">
+        <div class="score-row-label">${t.icon} ${t.short}</div>
+        <div class="score-bar-track"><div class="score-bar-fill" style="--target-w:${bp}%"></div></div>
+        <div class="score-row-num">${sc}/7</div>
+      </div>`;
+  });
+
+  // Feedback
+  const fb = document.getElementById('r-feedback');
+  let msg, bg, bc, col;
+  if (pct >= 86) {
+    msg = "🌟 Outstanding! Excellent geography knowledge across every topic. Top of the class!";
+    bg = 'rgba(90,158,90,0.15)'; bc = 'var(--correct)'; col = '#8fce8f';
+  } else if (pct >= 71) {
+    msg = "🎯 Great work! You have a strong grasp of geography. A little more revision and you'll be at the top.";
+    bg = 'rgba(168,196,88,0.12)'; bc = 'var(--accent)'; col = 'var(--accent)';
+  } else if (pct >= 57) {
+    msg = "📘 Good effort! Solid knowledge with some areas worth revisiting. Keep it up!";
+    bg = 'rgba(212,168,67,0.12)'; bc = 'var(--accent2)'; col = 'var(--accent2)';
+  } else if (pct >= 43) {
+    msg = "📖 A fair attempt. Focus on the topics where you lost points and try again.";
+    bg = 'rgba(200,140,60,0.10)'; bc = '#c88c3c'; col = '#d4a060';
+  } else {
+    msg = "📚 Keep studying! Review each topic and give it another try — you'll improve!";
+    bg = 'rgba(200,64,64,0.10)'; bc = 'var(--wrong)'; col = '#e09090';
+  }
+  fb.style.cssText = `background:${bg};border:1px solid ${bc};color:${col};`;
+  fb.textContent = msg;
+
+  if (SHEET_URL !== "YOUR_GOOGLE_APPS_SCRIPT_URL_HERE") {
+    document.getElementById('dev-notice').style.display = 'none';
+  }
+
+  showScreen('screen-results');
+}
+
+// ── SUBMIT TO SHEET ────────────────────────────
+async function submitToSheet() {
+  const btn = document.getElementById('btn-submit');
+  const status = document.getElementById('submit-status');
+
+  if (SHEET_URL === "YOUR_GOOGLE_APPS_SCRIPT_URL_HERE") {
+    status.textContent = "⚙️ No spreadsheet URL configured yet.";
+    status.className = 'submit-status err show';
+    return;
+  }
+
+  const totalPossible = activeStages.length * 7;
+  const totalScore = activeStages.reduce((sum, t) => sum + stageScores[t.id], 0);
+  const pct = Math.round((totalScore / totalPossible) * 100);
+  const topicsPlayed = activeStages.map(t => t.name).join(', ');
+
+  btn.disabled = true;
+  btn.textContent = 'Submitting...';
+
+  try {
+    await fetch(SHEET_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: playerName,
+        score: totalScore,
+        total_possible: totalPossible,
+        percentage: pct,
+        topics: topicsPlayed,
+        datetime: now()
+      })
+    });
+    status.textContent = "✓ Score submitted successfully!";
+    status.className = 'submit-status ok show';
+    btn.textContent = 'Submitted ✓';
+  } catch (err) {
+    status.textContent = "✗ Submission failed. Check your connection and try again.";
+    status.className = 'submit-status err show';
+    btn.disabled = false;
+    btn.textContent = 'Submit Score 📊';
+  }
+}
+
+// ── RESTART ────────────────────────────────────
+function restartGame() {
+  selectedTopicIds = [];
+  ALL_TOPICS.forEach(t => document.getElementById(`topic-${t.id}`).classList.remove('selected'));
+  document.getElementById('player-name').value = '';
+  document.getElementById('submit-status').className = 'submit-status';
+  document.getElementById('btn-submit').disabled = false;
+  document.getElementById('btn-submit').textContent = 'Submit Score 📊';
+  showScreen('screen-start');
+}
+
+// ── INIT ───────────────────────────────────────
+buildTopicGrid();
+</script>
+</body>
+</html>
